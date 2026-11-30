@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PineQuant AI v2 — Pine Script v5 + Painel HUD & Exportação CSV</title>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+  <style>
+    body { background-color: #090D16; color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    pre { font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 18px; height: 18px; border: 2px solid rgba(15,23,42,.35); border-top-color: #0F172A; border-radius: 50%; animation: spin .8s linear infinite; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const MODELS = [
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (máxima qualidade)' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (mais rápido / barato)' }
+    ];
+
+    const EXTRA_FILTERS = [
+      { id: 'ema_trend', label: 'Filtro de Tendência (EMA 20 > EMA 50 > SMA 200)', desc: 'Só compra a favor da tendência primária' },
+      { id: 'rvol', label: 'Volume Relativo (Volume > 1.5x Média 20)', desc: 'Evita rompimentos falsos sem fluxo institucional' },
+      { id: 'atr_stop', label: 'Stop Loss & Alvo Dinâmico por ATR (14)', desc: 'Ajusta o risco à volatilidade atual do ativo' },
+      { id: 'rsi_filter', label: 'Filtro de Exaustão RSI (14) < 70 na compra', desc: 'Evita entrar esticado no topo' },
+      { id: 'trailing', label: 'Trailing Stop (Stop Móvel após 1.5R)', desc: 'Protege lucro em movimentos direcionais longos' },
+      { id: 'adx_strength', label: 'Força de Tendência ADX (14) > 20', desc: 'Bloqueia operações em mercado lateral' }
+    ];
+
+    const storage = {
+      get(k, d = '') { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+    };
+
+    const compressImage = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX = 1100;
+          let w = img.width, h = img.height;
+          if (w > h && w > MAX) { h *= MAX / w; w = MAX; }
+          else if (h > MAX) { w *= MAX / h; h = MAX; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Extrai o JSON da resposta mesmo se vier com texto/markdown ao redor
+    const extractJson = (text) => {
+      const clean = text.replace(/```json|```/g, '').trim();
+      try { return JSON.parse(clean); } catch {}
+      const start = clean.indexOf('{');
+      const end = clean.lastIndexOf('}');
+      if (start === -1 || end <= start) throw new Error('A resposta não contém JSON válido.');
+      return JSON.parse(clean.slice(start, end + 1));
+    };
+
+    const fmtMoney = (v) => {
+      const n = Number(v);
+      return isFinite(n) ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).replace('US$', '$') : String(v);
+    };
+
+    function EquityCurve({ data }) {
+      const values = (data || []).map(Number).filter(n => isFinite(n));
+      if (values.length < 2) return <p className="text-xs text-slate-500">Curva de capital indisponível.</p>;
+      const W = 600, H = 180, P = 10;
+      const min = Math.min(...values), max = Math.max(...values);
+      const range = max - min || 1;
+      const pts = values.map((v, i) => [
+        P + (i / (values.length - 1)) * (W - 2 * P),
+        H - P - ((v - min) / range) * (H - 2 * P)
+      ]);
+      const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${H - P} L${pts[0][0].toFixed(1)},${H - P} Z`;
+      const up = values[values.length - 1] >= values[0];
+      const color = up ? '#34D399' : '#F87171';
+      return (
+        <div>
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-40" preserveAspectRatio="none" role="img" aria-label="Curva de capital simulada">
+            <defs>
+              <linearGradient id="eqfill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+                <stop offset="100%" stopColor={color} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill="url(#eqfill)" />
+            <path d={line} fill="none" stroke={color} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div className="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>Início: {fmtMoney(values[0])}</span>
+            <span>Mín: {fmtMoney(min)} · Máx: {fmtMoney(max)}</span>
+            <span className={up ? 'text-emerald-400' : 'text-red-400'}>Final: {fmtMoney(values[values.length - 1])}</span>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [apiKey, setApiKey] = useState(() => storage.get('pinequant_key'));
+      const [model, setModel] = useState(() => storage.get('pinequant_model', MODELS[0].id));
+      const [showSettings, setShowSettings] = useState(false);
+
+      // Entradas do usuário
+      const [image, setImage] = useState(null);
+      const [strategyText, setStrategyText] = useState('');
+      const [selectedFilters, setSelectedFilters] = useState(['ema_trend', 'rvol', 'atr_stop']);
+      const [riskReward, setRiskReward] = useState('2.5');
+      const [timeframeHint, setTimeframeHint] = useState('Diário / Swing Trade');
+      const [includeHudTable, setIncludeHudTable] = useState(true);
+
+      // Estado de processamento e resultados
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState('');
+      const [result, setResult] = useState(null);
+      const [activeCodeTab, setActiveCodeTab] = useState('indicator');
+      const [copied, setCopied] = useState('');
+      const [refinePrompt, setRefinePrompt] = useState('');
+
+      const fileInputRef = useRef(null);
+
+      useEffect(() => { storage.set('pinequant_key', apiKey); }, [apiKey]);
+      useEffect(() => { storage.set('pinequant_model', model); }, [model]);
+
+      const toggleFilter = (id) => {
+        setSelectedFilters(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+      };
+
+      const handleFile = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          setImage(await compressImage(file));
+        } catch {
+          setError('Não foi possível ler a imagem. Tente outro arquivo (PNG ou JPG).');
+        }
+        e.target.value = '';
+      };
+
+      const copyCode = async (text, label) => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove();
+        }
+        setCopied(label);
+        setTimeout(() => setCopied(''), 2000);
+      };
+
+      const downloadPine = (text, name) => {
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const safeName = () => (result?.setupName || 'setup_pinequant').toLowerCase()
+        .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+      // Exportação para CSV (separador ; e vírgula decimal, padrão Excel pt-BR)
+      const exportBacktestCSV = () => {
+        if (!result?.backtestSimulation) return;
+        const sim = result.backtestSimulation;
+        const trades = sim.sampleTrades || [];
+        const br = (v, d) => String(v ?? d).replace('.', ',');
+
+        const headers = ['Trade_ID', 'Direcao', 'Resultado', 'Retorno_R', 'Variacao_Pct', 'Capital_Acumulado'];
+        const rows = trades.map((t, idx) => [
+          idx + 1,
+          t.direction || 'COMPRA',
+          t.outcome || 'GAIN',
+          br(t.rMultiple, '0'),
+          br(t.pctReturn, '0'),
+          br(t.equityAfter, '10000')
+        ]);
+
+        rows.push([]);
+        rows.push(['RESUMO_ESTATISTICO', result.setupName]);
+        rows.push(['Taxa_de_Acerto', sim.winRate]);
+        rows.push(['Fator_de_Lucro', br(sim.profitFactor, '')]);
+        rows.push(['Payoff_Alvo', sim.payoffRatio]);
+        rows.push(['Drawdown_Maximo', sim.maxDrawdown]);
+        rows.push(['Observacao', 'Simulacao estimada por IA - valide no Strategy Tester do TradingView']);
+
+        const esc = (c) => {
+          const s = String(c ?? '');
+          return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const csvContent = '﻿' + [headers.join(';'), ...rows.map(r => r.map(esc).join(';'))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `backtest_${safeName()}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const generatePineAndBacktest = async (isRefinement = false) => {
+        setError('');
+        if (!apiKey.trim()) {
+          setShowSettings(true);
+          setError('Cole sua API Key da Anthropic nas configurações (botão superior direito) para começar.');
+          return;
+        }
+        if (!image && !strategyText.trim()) {
+          setError('Anexe a foto de um gráfico ou descreva as regras da estratégia.');
+          return;
+        }
+        if (isRefinement && !refinePrompt.trim()) {
+          setError('Descreva o ajuste que deseja aplicar.');
+          return;
+        }
+
+        setLoading(true);
+        try {
+          const activeFilterNames = EXTRA_FILTERS
+            .filter(f => selectedFilters.includes(f.id))
+            .map(f => `- ${f.label}: ${f.desc}`)
+            .join('\n');
+
+          const hudInstructions = includeHudTable
+            ? `OBRIGATÓRIO INCLUIR PAINEL VISUAL (table.new):
+- Em ambos os scripts (indicator e strategy), crie uma tabela elegante no canto superior direito (position.top_right) usando var table hud = table.new(position.top_right, 2, 6, bgcolor=color.new(#0F172A, 15), border_width=1, border_color=color.new(#334155, 40)) atualizada em if barstate.islast.
+- No INDICADOR: o painel deve mostrar Nome do Setup, Status Atual (COMPRA / AGUARDANDO), Tendência (ALTA / BAIXA), RVOL atual e Valor do ATR(14).
+- Na ESTRATÉGIA: o painel deve calcular e exibir métricas auditadas em tempo real direto das variáveis nativas do TradingView:
+  * Total de Trades: str.tostring(strategy.closedtrades)
+  * Win Rate (%): str.tostring(strategy.closedtrades > 0 ? (strategy.wintrades / strategy.closedtrades) * 100 : 0, "#.1") + "%"
+  * Fator de Lucro: str.tostring(strategy.grossloss != 0 ? strategy.grossprofit / math.abs(strategy.grossloss) : 0, "#.##")
+  * Lucro Líquido (%): str.tostring((strategy.netprofit / strategy.initial_capital) * 100, "#.1") + "%"`
+            : 'Não inclua table.new no código.';
+
+          const systemPrompt = `Você é um engenheiro quantitativo sênior especialista em TradingView Pine Script v5, análise técnica institucional e backtesting.
+Sua tarefa é analisar o gráfico anexado e/ou a descrição da estratégia e gerar:
+1. Diagnóstico técnico detalhado do padrão/setup identificado.
+2. Código Pine Script v5 completo e sem erros de sintaxe para um INDICADOR (usando indicator(..., overlay=true) com plotshape de sinais, médias/bandas relevantes e alertcondition).
+3. Código Pine Script v5 completo e sem erros de sintaxe para uma ESTRATÉGIA DE BACKTEST (usando strategy(..., overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.1) com inputs configuráveis para Stop Loss, Take Profit com Risk:Reward ${riskReward}:1, e todos os filtros solicitados).
+4. Uma simulação estatística realista (estimativa, não um backtest real) para esse perfil de setup no timeframe "${timeframeHint}", incluindo uma sequência de 10 trades de amostra (sampleTrades) coerente com a curva de capital (equityCurve com 11 pontos: capital inicial + após cada trade).
+
+${hudInstructions}
+
+REGRAS CRÍTICAS DE PINE SCRIPT v5:
+- Comece ambos os códigos estritamente com //@version=5
+- Use apenas funções válidas da v5 (ta.ema, ta.sma, ta.rsi, ta.atr, ta.dmi, ta.crossover, ta.crossunder, math.max, math.abs, str.tostring, table.new, table.cell).
+- Evite quebras de linha dentro de strings literais do Pine Script. Garanta que o código compile de primeira no TradingView sem nenhum warning ou erro.
+
+Responda EXCLUSIVAMENTE em JSON válido (sem blocos markdown \`\`\`json e sem texto antes ou depois) seguindo exatamente esta estrutura:
+{
+  "setupName": "Nome técnico do setup identificado",
+  "chartAnalysis": {
+    "pattern": "Padrão gráfico / price action identificado",
+    "trendContext": "Contexto de tendência e estrutura de mercado",
+    "entryTrigger": "Gatilho exato de entrada",
+    "invalidation": "Onde o setup é invalidado (Stop Técnico)"
+  },
+  "indicatorPine": "//@version=5\\nindicator(...)",
+  "strategyPine": "//@version=5\\nstrategy(...)",
+  "backtestSimulation": {
+    "winRate": "55%",
+    "profitFactor": "1.92",
+    "payoffRatio": "${riskReward}:1",
+    "maxDrawdown": "10.8%",
+    "expectedTrades100Bars": 18,
+    "equityCurve": [10000, 10250, 10150, 10650, 11150, 11050, 11550, 12050, 11950, 12450, 12350],
+    "sampleTrades": [
+      {"direction": "COMPRA", "outcome": "GAIN", "rMultiple": "+${riskReward}", "pctReturn": "+2.5%", "equityAfter": 10250},
+      {"direction": "COMPRA", "outcome": "LOSS", "rMultiple": "-1.0", "pctReturn": "-1.0%", "equityAfter": 10150}
+    ],
+    "notes": "Explicação curta do comportamento esperado em tendências vs. consolidação."
+  },
+  "optimizationTips": [
+    "Sugestão prática 1 para aumentar assertividade",
+    "Sugestão prática 2"
+  ]
+}`;
+
+          const userContent = [];
+          if (image) {
+            userContent.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image.base64 } });
+          }
+
+          let promptText = `Timeframe / Perfil: ${timeframeHint}\nAlvo Risk:Reward desejado: ${riskReward}:1\n`;
+          if (strategyText.trim()) promptText += `\nRegras/Observações do Trader:\n${strategyText}\n`;
+          promptText += `\nFiltros de Assertividade Obrigatórios a incluir no Pine Script:\n${activeFilterNames || 'Nenhum filtro extra selecionado.'}\n`;
+
+          if (isRefinement && result) {
+            promptText += `\nVERSÃO ANTERIOR (JSON):\n${JSON.stringify(result)}\n`;
+            promptText += `\nAJUSTE SOLICITADO SOBRE A VERSÃO ANTERIOR:\n${refinePrompt}\nMantenha a estrutura anterior (incluindo o painel table.new se ativo) e aplique esta melhoria nos códigos Pine v5 e no backtest.`;
+          }
+
+          userContent.push({ type: 'text', text: promptText });
+
+          const response = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': apiKey.trim(),
+              'anthropic-version': '2023-06-01',
+              'anthropic-beta': 'server-side-fallback-2026-07-01',
+              'anthropic-dangerous-direct-browser-access': 'true'
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 16000,
+              output_config: { effort: 'medium' },
+              fallbacks: 'default',
+              system: systemPrompt,
+              messages: [{ role: 'user', content: userContent }]
+            })
+          });
+
+          const data = await response.json();
+          if (data.error) throw new Error(data.error.message);
+          if (data.stop_reason === 'refusal') {
+            throw new Error('O modelo recusou a solicitação' + (data.stop_details?.explanation ? `: ${data.stop_details.explanation}` : '.'));
+          }
+          if (data.stop_reason === 'max_tokens') {
+            throw new Error('A resposta foi cortada por limite de tamanho. Desmarque alguns filtros ou simplifique a estratégia e tente novamente.');
+          }
+
+          // Com o raciocínio ativo, a resposta pode conter blocos de "thinking" antes do texto
+          const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+          const parsed = extractJson(rawText);
+          setResult(parsed);
+          setActiveCodeTab('indicator');
+          setRefinePrompt('');
+        } catch (err) {
+          setError('Erro ao processar análise: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const sim = result?.backtestSimulation;
+      const codeText = activeCodeTab === 'indicator' ? (result?.indicatorPine || '') : (result?.strategyPine || '');
+
+      return (
+        <div className="min-h-screen pb-16">
+          {/* HEADER */}
+          <header className="border-b border-slate-800 bg-[#0D1320]/90 backdrop-blur sticky top-0 z-30">
+            <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 shrink-0 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold">📈</div>
+                <div className="min-w-0">
+                  <h1 className="font-bold text-base tracking-tight text-white">PineQuant <span className="text-emerald-400">AI v2</span></h1>
+                  <p className="text-[11px] text-slate-400 truncate">Gráfico → Pine v5 + Tabela HUD no Gráfico + Exportação CSV</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowSettings(!showSettings)}
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs font-medium flex items-center gap-1.5"
+              >
+                ⚙️ {apiKey ? 'API Configurada' : 'Configurar API Key'}
+              </button>
+            </div>
+
+            {showSettings && (
+              <div className="max-w-6xl mx-auto px-4 pb-4 pt-3 border-t border-slate-800/70 space-y-2">
+                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="Cole sua Anthropic API Key (sk-ant-api03-...)"
+                    className="flex-1 w-full bg-[#090D16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <select
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    className="bg-[#090D16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    {MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+                  </select>
+                  <button onClick={() => setShowSettings(false)} className="px-4 py-2 bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs">
+                    Salvar Chave
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500">A chave fica salva apenas neste navegador (localStorage) e é enviada somente para api.anthropic.com.</p>
+              </div>
+            )}
+          </header>
+
+          {/* CORPO PRINCIPAL */}
+          <main className="max-w-6xl mx-auto px-4 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* COLUNA ESQUERDA: INPUTS & FILTROS */}
+            <div className="lg:col-span-5 space-y-4">
+              {/* Upload de Print do Gráfico */}
+              <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+                <div className="flex justify-between items-center mb-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">1. Foto do Gráfico / Setup</span>
+                  {image && <button onClick={() => setImage(null)} className="text-xs text-red-400 hover:underline">Remover foto</button>}
+                </div>
+
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+
+                {!image ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-700 hover:border-emerald-500/60 rounded-xl p-6 text-center cursor-pointer transition bg-[#090D16]/60"
+                  >
+                    <div className="text-3xl mb-2">🖼️</div>
+                    <p className="text-xs font-semibold text-slate-200">Clique para anexar o print do gráfico</p>
+                    <p className="text-[11px] text-slate-500 mt-1">TradingView, Profit, B3, NYSE, Cripto ou anotação de setup</p>
+                  </div>
+                ) : (
+                  <div className="relative rounded-xl overflow-hidden border border-slate-700">
+                    <img src={image.dataUrl} alt="Gráfico anexado" className="w-full max-h-56 object-contain bg-black" />
+                  </div>
+                )}
+
+                <textarea
+                  rows="3"
+                  value={strategyText}
+                  onChange={(e) => setStrategyText(e.target.value)}
+                  placeholder="Descreva regras adicionais ou cole a ideia da estratégia (ex: Rompimento de máxima após contração de volatilidade com volume acima da média)..."
+                  className="w-full mt-3 bg-[#090D16] border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Parâmetros de Risco, Timeframe e Painel HUD */}
+              <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Alvo Risk : Reward</label>
+                    <select value={riskReward} onChange={(e) => setRiskReward(e.target.value)}
+                      className="w-full bg-[#090D16] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                      <option value="1.5">1.5 : 1 (Curto)</option>
+                      <option value="2.0">2.0 : 1 (Padrão)</option>
+                      <option value="2.5">2.5 : 1 (Swing)</option>
+                      <option value="3.0">3.0 : 1 (Assimétrico)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Perfil Operacional</label>
+                    <select value={timeframeHint} onChange={(e) => setTimeframeHint(e.target.value)}
+                      className="w-full bg-[#090D16] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                      <option>Intraday (5m / 15m)</option>
+                      <option>Intraday (60m)</option>
+                      <option>Diário / Swing Trade</option>
+                      <option>Semanal / Position</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => setIncludeHudTable(!includeHudTable)}
+                  className={`p-3 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${includeHudTable ? 'bg-sky-500/10 border-sky-500/50' : 'bg-[#090D16] border-slate-800'}`}
+                >
+                  <div>
+                    <p className="text-xs font-bold text-sky-300">📊 Painel HUD no Gráfico (table.new)</p>
+                    <p className="text-[11px] text-slate-400">Exibe Win Rate, Profit Factor e status no canto do TradingView</p>
+                  </div>
+                  <input type="checkbox" checked={includeHudTable} readOnly className="accent-sky-400 w-4 h-4 shrink-0" />
+                </div>
+              </div>
+
+              {/* Confluências & Filtros Extras */}
+              <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block mb-2.5">2. Filtros de Assertividade (Confluências)</span>
+                <div className="space-y-2">
+                  {EXTRA_FILTERS.map(f => {
+                    const checked = selectedFilters.includes(f.id);
+                    return (
+                      <div
+                        key={f.id}
+                        onClick={() => toggleFilter(f.id)}
+                        className={`p-2.5 rounded-xl border cursor-pointer transition flex items-start gap-2.5 ${checked ? 'bg-emerald-500/10 border-emerald-500/50' : 'bg-[#090D16] border-slate-800 hover:border-slate-700'}`}
+                      >
+                        <input type="checkbox" checked={checked} readOnly className="accent-emerald-400 w-4 h-4 mt-0.5 shrink-0" />
+                        <div>
+                          <p className={`text-xs font-semibold ${checked ? 'text-emerald-300' : 'text-slate-200'}`}>{f.label}</p>
+                          <p className="text-[11px] text-slate-500">{f.desc}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-xl border border-red-500/50 bg-red-500/10 text-xs text-red-300">{error}</div>
+              )}
+
+              <button
+                onClick={() => generatePineAndBacktest(false)}
+                disabled={loading}
+                className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-wait text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition"
+              >
+                {loading ? <><span className="spinner" /> Analisando gráfico e gerando código...</> : '⚡ Gerar Pine Script v5 + Backtest'}
+              </button>
+            </div>
+
+            {/* COLUNA DIREITA: RESULTADOS */}
+            <div className="lg:col-span-7 space-y-4 min-w-0">
+              {!result && !loading && (
+                <div className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center">
+                  <div className="text-4xl mb-3">🧠</div>
+                  <h2 className="text-sm font-bold text-white mb-1">Pronto para analisar</h2>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Anexe o print do gráfico ou descreva sua estratégia, escolha os filtros e clique em gerar.
+                    Você receberá o diagnóstico técnico, um indicador e uma estratégia em Pine Script v5, e uma simulação estatística exportável em CSV.
+                  </p>
+                </div>
+              )}
+
+              {loading && !result && (
+                <div className="bg-[#111827] border border-slate-800 rounded-2xl p-8 space-y-3 animate-pulse">
+                  <div className="h-4 bg-slate-800 rounded w-1/2" />
+                  <div className="h-3 bg-slate-800 rounded w-full" />
+                  <div className="h-3 bg-slate-800 rounded w-5/6" />
+                  <div className="h-40 bg-slate-800/70 rounded-xl" />
+                  <p className="text-xs text-slate-500 text-center pt-2">Isso pode levar até 1–2 minutos.</p>
+                </div>
+              )}
+
+              {result && (
+                <>
+                  {/* Diagnóstico */}
+                  <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Setup identificado</span>
+                    <h2 className="text-lg font-bold text-white mt-0.5 mb-3">{result.setupName}</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {[
+                        ['🔍 Padrão', result.chartAnalysis?.pattern],
+                        ['🧭 Contexto de Tendência', result.chartAnalysis?.trendContext],
+                        ['🎯 Gatilho de Entrada', result.chartAnalysis?.entryTrigger],
+                        ['🛑 Invalidação (Stop)', result.chartAnalysis?.invalidation]
+                      ].map(([title, text]) => (
+                        <div key={title} className="bg-[#090D16] border border-slate-800 rounded-xl p-3">
+                          <p className="text-[11px] font-bold text-slate-300 mb-1">{title}</p>
+                          <p className="text-xs text-slate-400 leading-relaxed">{text || '—'}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Código Pine */}
+                  <div className="bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
+                      <div className="flex gap-1">
+                        {[['indicator', '📍 Indicador'], ['strategy', '🧪 Estratégia (Backtest)']].map(([id, label]) => (
+                          <button key={id} onClick={() => setActiveCodeTab(id)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeCodeTab === id ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-slate-200 border border-transparent'}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button onClick={() => downloadPine(codeText, `${activeCodeTab}_${safeName()}.pine`)}
+                          className="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700">⬇️ .pine</button>
+                        <button onClick={() => copyCode(codeText, activeCodeTab)}
+                          className="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700">
+                          {copied === activeCodeTab ? '✅ Copiado!' : '📋 Copiar código'}
+                        </button>
+                      </div>
+                    </div>
+                    <pre className="m-3 p-3 bg-[#090D16] border border-slate-800 rounded-xl text-[11.5px] leading-relaxed text-slate-200 overflow-auto max-h-[420px] whitespace-pre">{codeText}</pre>
+                    <p className="px-4 pb-3 text-[11px] text-slate-500">
+                      No TradingView: Pine Editor → cole o código → "Adicionar ao gráfico". Para métricas reais, abra o <b>Strategy Tester</b> com o script de estratégia.
+                    </p>
+                  </div>
+
+                  {/* Backtest simulado */}
+                  {sim && (
+                    <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-4">
+                      <div className="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-wider text-sky-300">Simulação Estatística</span>
+                          <p className="text-[11px] text-amber-300/80">Estimativa gerada por IA — não é um backtest real. Valide no Strategy Tester.</p>
+                        </div>
+                        <button onClick={exportBacktestCSV}
+                          className="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">📥 Exportar CSV</button>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {[
+                          ['Taxa de Acerto', sim.winRate, 'text-emerald-400'],
+                          ['Fator de Lucro', sim.profitFactor, 'text-emerald-400'],
+                          ['Payoff Alvo', sim.payoffRatio, 'text-sky-300'],
+                          ['Drawdown Máx.', sim.maxDrawdown, 'text-red-400'],
+                          ['Trades / 100 barras', sim.expectedTrades100Bars, 'text-slate-200']
+                        ].map(([label, value, color]) => (
+                          <div key={label} className="bg-[#090D16] border border-slate-800 rounded-xl p-2.5">
+                            <p className="text-[10.5px] text-slate-500">{label}</p>
+                            <p className={`text-base font-bold ${color}`}>{value ?? '—'}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="bg-[#090D16] border border-slate-800 rounded-xl p-3">
+                        <p className="text-[11px] font-bold text-slate-300 mb-2">Curva de Capital (simulada)</p>
+                        <EquityCurve data={sim.equityCurve} />
+                      </div>
+
+                      {sim.sampleTrades?.length > 0 && (
+                        <div className="overflow-x-auto border border-slate-800 rounded-xl">
+                          <table className="w-full text-xs">
+                            <thead className="bg-[#090D16] text-slate-400">
+                              <tr>
+                                {['#', 'Direção', 'Resultado', 'Retorno (R)', 'Variação', 'Capital'].map(h => (
+                                  <th key={h} className="text-left font-semibold px-3 py-2 whitespace-nowrap">{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {sim.sampleTrades.map((t, i) => {
+                                const gain = String(t.outcome).toUpperCase().includes('GAIN');
+                                return (
+                                  <tr key={i} className="border-t border-slate-800">
+                                    <td className="px-3 py-1.5 text-slate-500">{i + 1}</td>
+                                    <td className="px-3 py-1.5">{t.direction}</td>
+                                    <td className={`px-3 py-1.5 font-semibold ${gain ? 'text-emerald-400' : 'text-red-400'}`}>{t.outcome}</td>
+                                    <td className="px-3 py-1.5">{t.rMultiple}</td>
+                                    <td className={`px-3 py-1.5 ${gain ? 'text-emerald-400' : 'text-red-400'}`}>{t.pctReturn}</td>
+                                    <td className="px-3 py-1.5 whitespace-nowrap">{fmtMoney(t.equityAfter)}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {sim.notes && <p className="text-xs text-slate-400 leading-relaxed">💬 {sim.notes}</p>}
+                    </div>
+                  )}
+
+                  {/* Dicas de Otimização */}
+                  {result.optimizationTips?.length > 0 && (
+                    <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-300 block mb-2">💡 Dicas de Otimização</span>
+                      <ul className="space-y-1.5">
+                        {result.optimizationTips.map((tip, i) => (
+                          <li key={i} className="text-xs text-slate-300 flex gap-2"><span className="text-amber-300">•</span><span>{tip}</span></li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Refinamento */}
+                  <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300 block mb-2">🔁 Refinar esta versão</span>
+                    <textarea
+                      rows="2"
+                      value={refinePrompt}
+                      onChange={(e) => setRefinePrompt(e.target.value)}
+                      placeholder="Ex: Adicione operações de venda (short), troque o trailing por saída na EMA 20, inclua alerta de rompimento..."
+                      className="w-full bg-[#090D16] border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      onClick={() => generatePineAndBacktest(true)}
+                      disabled={loading || !refinePrompt.trim()}
+                      className="mt-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 text-xs font-bold flex items-center justify-center gap-2"
+                    >
+                      {loading ? 'Aplicando ajuste...' : '✨ Aplicar ajuste'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </main>
+
+          <footer className="max-w-6xl mx-auto px-4 mt-10 text-[11px] text-slate-600 text-center">
+            Ferramenta educacional. Não constitui recomendação de investimento. Resultados passados ou simulados não garantem resultados futuros.
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
