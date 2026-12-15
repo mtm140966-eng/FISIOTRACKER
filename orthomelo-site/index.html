@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>OrthoMelo</title>
+<meta name="claude:search" content="Site institucional de uma clínica de ortopedia e traumatologia chamada OrthoMelo. Mostra as áreas atendidas (joelho, quadril, ombro, coluna, mão, pé e tornozelo, trauma esportivo), como funciona a consulta, o médico responsável, convênios e um formulário que monta uma mensagem de agendamento. Visual com fundo azul-petróleo profundo, ilustração de uma articulação do joelho com legendas e detalhes em coral. Também pode ser chamado de landing page médica ou página de consultório.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --deep:#0a3640;--deep2:#0f4a57;
+  --bg:light-dark(#ffffff,#071f25);
+  --soft:light-dark(#eef6f5,#0c2c33);
+  --ink:light-dark(#0b1d22,#e9f3f2);
+  --mute:light-dark(#3f5a61,#a9c3c6);
+  --line:light-dark(#c9dcdc,#1f4a52);
+  --coral:#ff6b4a;--coralink:light-dark(#c6401f,#ff8a6e);
+  --bone:#f4efe6;
+  accent-color:var(--coral);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+img,svg{max-width:100%}
+a{color:inherit}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.2vw,54px)}
+h2{font-size:clamp(28px,3.6vw,42px)}
+h3{font-size:19px;line-height:1.25}
+p{margin:0 0 1em;max-width:66ch}
+.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.lead{font-size:18px;color:var(--mute)}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px;border-radius:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;font:700 16px Manrope,sans-serif;text-decoration:none;border:2px solid transparent;cursor:pointer}
+.btn.p{background:var(--coral);color:#1b0a05}
+.btn.g{border-color:currentColor;background:transparent;color:inherit}
+.blank{display:inline-block;padding:0 8px;border-radius:6px;background:light-dark(#fff2cc,#3d3410);color:light-dark(#5c4600,#ffe08a);font-weight:700;font-size:.92em}
+
+/* header */
+.site-header{position:sticky;top:0;z-index:10;background:var(--deep);color:#fff;padding-inline:max(5vw,16px)}
+.header-inner{max-width:1240px;margin-inline:auto;display:flex;align-items:center;gap:16px;min-height:68px;overflow:hidden}
+.header-inner>*{flex-shrink:0;white-space:nowrap}
+.site-logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:22px;margin-inline-end:auto}
+.site-logo b{color:var(--coral)}
+.menu-button{anchor-name:--menu-button;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #ffffff66;background:transparent;color:#fff;font:700 16px Manrope,sans-serif;display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.site-menu{list-style:none;margin:0;padding:10px;border:0;border-radius:16px;background:var(--deep2);color:#fff;box-shadow:0 18px 40px #0007;
+  position:fixed;inset:auto;inset-block-start:76px;inset-block-start:anchor(--menu-button bottom);inset-inline-end:16px;
+  inline-size:min(80dvw,20rem);max-block-size:calc(100dvh - 6rem);margin-block-start:8px;overflow:auto}
+.site-menu a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;text-decoration:none;font-weight:600}
+.site-menu a:hover{background:#ffffff14}
+.site-menu a[aria-current=true]{text-decoration:underline;text-decoration-color:var(--coral);text-decoration-thickness:3px;text-underline-offset:6px}
+.site-menu .cta a{background:var(--coral);color:#1b0a05;justify-content:center;margin-top:6px}
+@supports not selector(:popover-open){[popover]{display:none}}
+.site-header.is-wide .menu-button{display:none}
+.site-header.is-wide .site-menu{position:static;display:flex;align-items:center;gap:2px;inline-size:auto;max-block-size:none;overflow:visible;margin:0;padding:0;background:transparent;box-shadow:none}
+.site-header.is-wide .site-menu .cta a{margin:0 0 0 8px}
+.is-measuring *{transition:none!important}
+
+/* hero */
+.hero{background:var(--deep);color:#fff;padding-top:clamp(28px,4vw,56px);padding-bottom:0}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero p{color:#d3e6e6;font-size:18px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 28px}
+.hero .facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 clamp(28px,4vw,56px);padding:0;list-style:none;color:#bfe0de;font-weight:600}
+.hero .facts li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--coral);margin-inline-end:8px;vertical-align:2px}
+.art{align-self:end}
+.art svg{display:block;width:100%;height:auto}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.art{max-width:520px;margin-inline:auto}}
+
+/* areas */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:28px}
+.area{background:var(--soft);border-radius:20px;padding:22px 22px 18px;display:grid;grid-template-rows:auto auto 1fr;gap:4px}
+.area svg{width:44px;height:44px;margin-bottom:8px}
+.area p{color:var(--mute);margin:0;font-size:15.5px}
+
+/* steps */
+.steps{background:var(--deep);color:#fff}
+.steps .lead{color:#cfe3e2}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0;margin-top:32px;counter-reset:s;list-style:none;padding:0}
+.flow li{position:relative;padding:0 20px 0 0;counter-increment:s}
+.flow li::before{content:counter(s);display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--coral);color:#1b0a05;font-weight:800;font-size:20px;margin-bottom:14px;position:relative;z-index:1}
+.flow li::after{content:"";position:absolute;top:23px;left:48px;right:0;height:2px;background:#ffffff40}
+.flow li:last-child::after{display:none}
+.flow p{color:#cfe3e2;font-size:15.5px}
+@media(max-width:700px){.flow{gap:22px}.flow li::after{display:none}}
+
+/* doctor */
+.doc .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center}
+.portrait{aspect-ratio:4/5;border-radius:28px;background:var(--soft);display:grid;place-items:center;border:2px dashed var(--line);color:var(--mute);text-align:center;padding:20px;font-weight:600}
+.portrait svg{width:45%;height:auto;opacity:.6}
+dl.cred{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 18px;margin:20px 0}
+dl.cred dt{font-weight:700}
+dl.cred dd{margin:0;color:var(--mute)}
+@media(max-width:760px){.doc .wrap{grid-template-columns:minmax(0,1fr)}.portrait{max-width:300px}}
+
+/* insurance + contact */
+.ins{background:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;padding:0;list-style:none}
+.chips li{padding:10px 16px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:600}
+.contact .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+@media(max-width:820px){.contact .wrap{grid-template-columns:minmax(0,1fr)}}
+.info{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:14px}
+.info li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.info b{font-weight:700}
+form{background:var(--soft);border-radius:24px;padding:clamp(20px,3vw,32px)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+label{font-weight:700}
+.hint{font-size:14px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:max(1rem,1em);min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid light-dark(#6f8589,#6d8b90);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:110px;resize:vertical}
+input:user-invalid,select:user-invalid{border-color:var(--coralink)}
+.err{color:var(--coralink);font-size:14px;font-weight:600;min-height:0}
+.out{margin-top:18px;padding:16px;border-radius:14px;background:var(--bg);border:1px solid var(--line);white-space:pre-wrap;font-size:15px}
+.out[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+
+/* footer */
+footer{background:#06252c;color:#cfe3e2}
+footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px}
+footer h3{color:#fff;font-size:17px}
+footer p{font-size:15px}
+footer .legal{max-width:1240px;margin:32px auto 0;padding-top:20px;border-top:1px solid #ffffff22;font-size:14px;color:#9fc0c1}
+footer .blank{background:#3d3410;color:#ffe08a}
+</style>
+</head>
+<body>
+
+<header class="site-header" id="hdr">
+  <div class="header-inner" id="inner">
+    <a class="site-logo" href="#inicio">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#ff6b4a"/><path d="M11 9c3 0 4 2 6 2s3-2 6-2c2 0 3 2 2 4-1 2-3 2-4 2v6c1 0 3 0 4 2 1 2 0 4-2 4-3 0-4-2-6-2s-3 2-6 2c-2 0-3-2-2-4 1-2 3-2 4-2v-6c-1 0-3 0-4-2-1-2 0-4 2-4z" fill="#0a3640"/></svg>
+      <span>Ortho<b>Melo</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Principal">
+      <button class="menu-button" type="button" popovertarget="site-menu" aria-controls="site-menu">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Menu</span>
+      </button>
+      <ul id="site-menu" class="site-menu" popover="auto">
+        <li><a href="#areas">Especialidades</a></li>
+        <li><a href="#consulta">A consulta</a></li>
+        <li><a href="#medico">O médico</a></li>
+        <li><a href="#convenios">Convênios</a></li>
+        <li><a href="#contato">Contato</a></li>
+        <li class="cta"><a href="#agendar">Agendar consulta</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="band hero" id="inicio">
+  <div class="wrap">
+    <div>
+      <h1>Ortopedia para você voltar a se mover sem dor</h1>
+      <p>Diagnóstico cuidadoso e tratamento das doenças e lesões de ossos, articulações, músculos e tendões. Do joelho que dói ao subir escada à recuperação depois de uma fratura.</p>
+      <div class="acts">
+        <a class="btn p" href="#agendar">Agendar consulta</a>
+        <a class="btn g" href="#areas">Ver especialidades</a>
+      </div>
+      <ul class="facts">
+        <li>Ortopedia e traumatologia</li>
+        <li>Medicina esportiva</li>
+        <li>Adultos e idosos</li>
+      </ul>
+    </div>
+    <div class="art">
+      <svg viewBox="0 0 560 520" role="img" aria-labelledby="kt">
+        <title id="kt">Ilustração da articulação do joelho com fêmur, patela, menisco, cartilagem, ligamentos e tíbia</title>
+        <defs>
+          <linearGradient id="bn" x1="0" x2="1"><stop offset="0" stop-color="#fbf7ef"/><stop offset="1" stop-color="#e2d8c6"/></linearGradient>
+          <linearGradient id="cart" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a8e3ea"/><stop offset="1" stop-color="#6cc4cf"/></linearGradient>
+          <radialGradient id="glow" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#1b6a78"/><stop offset="1" stop-color="#0a3640" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="280" cy="280" r="250" fill="url(#glow)"/>
+        <circle cx="280" cy="280" r="190" fill="none" stroke="#ffffff14" stroke-width="2"/>
+        <circle cx="280" cy="280" r="235" fill="none" stroke="#ffffff0d" stroke-width="2"/>
+        <!-- shadow -->
+        <ellipse cx="290" cy="512" rx="110" ry="10" fill="#00000040"/>
+        <!-- femur -->
+        <path d="M232 0 h96 l4 150 c34 10 58 40 58 78 c0 28-16 48-40 52 c-18 3-30-8-48-8 c-18 0-30 11-50 8 c-24-4-40-24-40-52 c0-38 22-68 56-78z" fill="url(#bn)"/>
+        <path d="M300 0 h28 l4 150 c34 10 58 40 58 78 c0 28-16 48-40 52 c-8 1-14-1-20-3 c22-8 34-26 34-48 c0-36-22-66-56-78z" fill="#d6c9b2"/>
+        <path d="M244 0 v140" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+        <!-- cartilage femur -->
+        <path d="M186 238 c6 22 24 38 46 41 c20 3 32-8 50-8 s30 11 48 8 c22-3 40-19 46-41" fill="none" stroke="url(#cart)" stroke-width="9" stroke-linecap="round"/>
+        <!-- meniscus -->
+        <path d="M178 300 c20-10 44-12 66-6 l8 10 h-82z M322 294 c22-6 46-4 66 6 l8 8 h-82z" fill="#ff8a6e"/>
+        <!-- tibia -->
+        <path d="M170 306 h220 c8 0 12 8 8 16 c-14 26-42 40-70 46 l-6 152 h-86 l-6-152 c-28-6-56-20-70-46 c-4-8 0-16 10-16z" fill="url(#bn)"/>
+        <path d="M330 306 h60 c8 0 12 8 8 16 c-14 26-42 40-70 46 l-6 152 h-22 l6-152 c22-8 46-26 54-52 c2-6-4-10-30-10z" fill="#d6c9b2"/>
+        <path d="M176 312 h214" stroke="url(#cart)" stroke-width="8" stroke-linecap="round"/>
+        <!-- fibula -->
+        <path d="M398 350 c10 2 16 8 16 18 l-6 152 h-20 l-2-150 c0-12 4-20 12-20z" fill="#e6dccb"/>
+        <!-- ligaments -->
+        <path d="M262 262 L300 316" stroke="#ff6b4a" stroke-width="10" stroke-linecap="round"/>
+        <path d="M300 262 L262 316" stroke="#ffb199" stroke-width="8" stroke-linecap="round"/>
+        <path d="M184 220 C176 260 178 300 190 352" stroke="#ff9b80" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+        <path d="M380 220 C398 270 404 320 404 352" stroke="#ff9b80" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+        <!-- patella -->
+        <ellipse cx="120" cy="230" rx="30" ry="40" fill="url(#bn)"/>
+        <path d="M136 196 c14 10 18 30 12 50 c-6 16-16 24-28 24 c16-10 22-40 16-74z" fill="#d6c9b2"/>
+        <!-- labels -->
+        <g font-family="Manrope,sans-serif" font-size="15" font-weight="700" fill="#e9f7f6">
+          <path d="M340 90 H430" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="336" cy="90" r="4" fill="#ff6b4a"/><text x="436" y="95">Fêmur</text>
+          <path d="M92 190 V150 H40" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="96" cy="196" r="4" fill="#ff6b4a"/><text x="14" y="140">Patela</text>
+          <path d="M372 255 H470" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="368" cy="255" r="4" fill="#ff6b4a"/><text x="476" y="250">Cartilagem</text>
+          <path d="M386 298 H486" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="382" cy="300" r="4" fill="#ff6b4a"/><text x="492" y="304">Menisco</text>
+          <path d="M282 290 C240 360 150 380 110 380" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="282" cy="288" r="4" fill="#fff"/><text x="20" y="372">Ligamento</text><text x="20" y="390">cruzado</text>
+          <path d="M310 450 H430" stroke="#ffffff70" stroke-width="1.5" fill="none"/><circle cx="306" cy="450" r="4" fill="#ff6b4a"/><text x="436" y="455">Tíbia</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="areas">
+  <div class="wrap">
+    <h2>O que tratamos</h2>
+    <p class="lead">Atendimento das principais regiões do sistema musculoesquelético, do diagnóstico ao acompanhamento da reabilitação.</p>
+    <div class="grid" id="areaGrid"></div>
+  </div>
+</section>
+
+<section class="band steps" id="consulta">
+  <div class="wrap">
+    <h2>Como funciona a consulta</h2>
+    <p class="lead">Do primeiro contato ao plano de tratamento, cada etapa tem um objetivo claro.</p>
+    <ol class="flow">
+      <li><h3>Agendamento</h3><p>Você escolhe o dia e conta rapidamente o motivo da consulta.</p></li>
+      <li><h3>Avaliação</h3><p>Conversa detalhada sobre a queixa e exame físico da região afetada.</p></li>
+      <li><h3>Exames</h3><p>Quando necessários, pedido ou revisão de raio-X, ultrassom ou ressonância.</p></li>
+      <li><h3>Plano</h3><p>Explicação do diagnóstico e das opções de tratamento, conservador ou cirúrgico.</p></li>
+      <li><h3>Retorno</h3><p>Acompanhamento da evolução e ajuste do tratamento e da fisioterapia.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band doc" id="medico">
+  <div class="wrap">
+    <div class="portrait">
+      <div>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="22" r="12" fill="currentColor"/><path d="M8 60c0-14 11-24 24-24s24 10 24 24z" fill="currentColor"/></svg>
+        <p>Espaço para a foto profissional</p>
+      </div>
+    </div>
+    <div>
+      <h2>Quem atende</h2>
+      <p class="lead">Médico ortopedista e traumatologista, com atendimento focado em explicar cada diagnóstico com clareza e decidir o tratamento junto com o paciente.</p>
+      <dl class="cred">
+        <dt>Nome</dt><dd><span class="blank">a preencher</span></dd>
+        <dt>CRM</dt><dd><span class="blank">a preencher</span></dd>
+        <dt>RQE</dt><dd><span class="blank">a preencher</span></dd>
+        <dt>Formação</dt><dd><span class="blank">a preencher</span></dd>
+        <dt>Áreas de atuação</dt><dd><span class="blank">a preencher</span></dd>
+      </dl>
+      <a class="btn p" href="#agendar">Agendar com o médico</a>
+    </div>
+  </div>
+</section>
+
+<section class="band ins" id="convenios">
+  <div class="wrap">
+    <h2>Convênios e particular</h2>
+    <p class="lead">Atendimento particular com emissão de recibo para reembolso. Confirme seu plano no momento do agendamento.</p>
+    <ul class="chips">
+      <li>Particular</li>
+      <li>Reembolso de plano de saúde</li>
+      <li><span class="blank">convênio a preencher</span></li>
+      <li><span class="blank">convênio a preencher</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band contact" id="contato">
+  <div class="wrap">
+    <div>
+      <h2>Onde estamos</h2>
+      <p class="lead">Fale com a clínica para tirar dúvidas, confirmar convênio ou agendar.</p>
+      <ul class="info">
+        <li><b>Endereço</b><span><span class="blank">a preencher</span></span></li>
+        <li><b>Telefone</b><span><span class="blank">a preencher</span></span></li>
+        <li><b>WhatsApp</b><span><span class="blank">a preencher</span></span></li>
+        <li><b>E-mail</b><span><span class="blank">a preencher</span></span></li>
+        <li><b>Horário</b><span><span class="blank">a preencher</span></span></li>
+      </ul>
+      <p class="note">Em caso de fratura evidente, trauma grave ou perda súbita de força, procure um pronto-socorro ou ligue 192 (SAMU).</p>
+    </div>
+
+    <form id="agendar" novalidate aria-labelledby="agTitle">
+      <h2 id="agTitle">Pedir agendamento</h2>
+      <div class="field">
+        <label for="nome">Nome completo <span aria-hidden="true">*</span></label>
+        <input id="nome" name="nome" autocomplete="name" required maxlength="100" aria-describedby="nomeErr">
+        <span class="err" id="nomeErr" aria-live="polite"></span>
+      </div>
+      <div class="field">
+        <label for="tel">Telefone com DDD <span aria-hidden="true">*</span></label>
+        <input id="tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" required pattern="[\d\s()+\-]{10,20}" aria-describedby="telHint telErr">
+        <span class="hint" id="telHint">Ex.: (11) 99999-0000</span>
+        <span class="err" id="telErr" aria-live="polite"></span>
+      </div>
+      <div class="field">
+        <label for="regiao">Região da queixa</label>
+        <select id="regiao" name="regiao">
+          <option value="">Prefiro explicar na consulta</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="per">Melhor período</label>
+        <select id="per" name="per">
+          <option>Manhã</option><option>Tarde</option><option>Qualquer horário</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="msg">Conte brevemente o que está sentindo</label>
+        <textarea id="msg" name="msg" maxlength="600"></textarea>
+      </div>
+      <button class="btn p" type="submit">Montar mensagem de agendamento</button>
+      <div class="out" id="out" role="status" hidden></div>
+      <div class="row" id="outActs" hidden>
+        <button class="btn g" type="button" id="copy">Copiar mensagem</button>
+      </div>
+      <p class="note">A mensagem é montada aqui na página para você enviar pelo WhatsApp ou e-mail da clínica. Nenhum dado é enviado ou guardado.</p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <div>
+      <h3>OrthoMelo</h3>
+      <p>Ortopedia e traumatologia.</p>
+    </div>
+    <div>
+      <h3>Responsável técnico</h3>
+      <p>Nome: <span class="blank">a preencher</span><br>CRM: <span class="blank">a preencher</span> · RQE: <span class="blank">a preencher</span></p>
+    </div>
+    <div>
+      <h3>Navegação</h3>
+      <p><a href="#areas">Especialidades</a> · <a href="#consulta">A consulta</a> · <a href="#medico">O médico</a> · <a href="#contato">Contato</a></p>
+    </div>
+  </div>
+  <p class="legal">As informações deste site são educativas e não substituem a consulta médica. Os campos destacados em amarelo ainda precisam ser preenchidos.</p>
+</footer>
+
+<script>
+{
+  const areas=[
+    ["Joelho","Dor ao subir escada, lesões de menisco e ligamento, artrose e instabilidade.","M18 4v14l-6 8v14M30 4v14l6 8v14M12 22h24"],
+    ["Quadril","Dor na virilha ou na lateral do quadril, artrose e bursite.","M8 10c6 8 26 8 32 0M14 14l-4 30M34 14l4 30M24 18v8"],
+    ["Ombro","Dor ao levantar o braço, lesões do manguito rotador, luxação e capsulite.","M10 40V24c0-10 8-16 18-16 8 0 12 6 12 12M28 8v12"],
+    ["Coluna","Dor lombar e cervical, hérnia de disco e orientação postural.","M24 4v40M18 9h12M18 17h12M18 25h12M18 33h12M18 41h12"],
+    ["Mão e punho","Túnel do carpo, dedo em gatilho, tendinites e fraturas do punho.","M16 44V22M22 44V10M28 44V12M34 44V18M16 28c-4-2-8 0-8 4"],
+    ["Pé e tornozelo","Entorses, fascite plantar, joanete e dor no calcanhar.","M18 4v26c0 6-6 8-6 12h28c0-6-8-8-14-10V4"],
+    ["Lesões do esporte","Avaliação de lesões musculares e articulares e orientação para o retorno ao esporte.","M24 4a20 20 0 1 0 .1 0M4 24h40M24 4c8 8 8 32 0 40M24 4c-8 8-8 32 0 40"],
+    ["Fraturas e traumas","Tratamento de fraturas e acompanhamento até a consolidação do osso.","M14 6l8 14-6 4 8 18M34 6l-6 12 6 4-8 20"]
+  ];
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  document.getElementById("areaGrid").innerHTML=areas.map(([t,d,p])=>`<article class="area"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#ff6b4a22"/><path d="${p}" fill="none" stroke="#ff6b4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join("");
+  const sel=document.getElementById("regiao");
+  for(const [t] of areas){const o=document.createElement("option");o.textContent=t;sel.append(o)}
+
+  /* responsive nav: collapse only when the row does not fit */
+  const hdr=document.getElementById("hdr"),inner=document.getElementById("inner"),menu=document.getElementById("site-menu");
+  let lastW=0;
+  const layout=()=>{
+    const w=hdr.clientWidth;
+    if(!hdr.classList.contains("is-wide")&&w<=lastW)return;
+    lastW=w;
+    const wasOpen=menu.matches(":popover-open");
+    hdr.classList.add("is-measuring","is-wide");
+    menu.removeAttribute("popover");
+    const fits=inner.scrollWidth<=inner.clientWidth;
+    if(!fits){hdr.classList.remove("is-wide");menu.setAttribute("popover","auto");if(wasOpen)try{menu.showPopover()}catch(e){}}
+    requestAnimationFrame(()=>hdr.classList.remove("is-measuring"));
+  };
+  const navRO=new ResizeObserver(layout);navRO.observe(hdr);
+  menu.addEventListener("click",e=>{if(e.target.closest("a")&&menu.matches(":popover-open"))menu.hidePopover()});
+
+  /* current section */
+  const links=[...menu.querySelectorAll('a[href^="#"]')];
+  const secIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){for(const a of links)a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+e.target.id);links.forEach(a=>a.hasAttribute("aria-current")&&a.setAttribute("aria-current","true"))}},{rootMargin:"-45% 0px -50% 0px"});
+  for(const id of ["areas","consulta","medico","convenios","contato"])secIO.observe(document.getElementById(id));
+
+  /* form */
+  const f=document.getElementById("agendar"),out=document.getElementById("out"),acts=document.getElementById("outActs");
+  const msgs={nome:"Informe seu nome.",tel:"Informe um telefone com DDD, só números, espaços, parênteses ou hífen."};
+  const check=el=>{const ok=el.checkValidity();el.setAttribute("aria-invalid",String(!ok));document.getElementById(el.id+"Err").textContent=ok?"":msgs[el.id];return ok};
+  for(const id of ["nome","tel"]){const el=document.getElementById(id);el.addEventListener("blur",()=>el.value&&check(el));el.addEventListener("input",()=>{if(el.checkValidity()){el.removeAttribute("aria-invalid");document.getElementById(id+"Err").textContent=""}})}
+  f.addEventListener("submit",e=>{
+    e.preventDefault();
+    const bad=["nome","tel"].map(id=>document.getElementById(id)).filter(el=>!check(el));
+    if(bad.length){bad[0].focus();return}
+    const d=new FormData(f);
+    const txt=`Olá, gostaria de agendar uma consulta na OrthoMelo.\nNome: ${d.get("nome").trim()}\nTelefone: ${d.get("tel").trim()}\nRegião: ${d.get("regiao")||"a explicar na consulta"}\nPeríodo: ${d.get("per")}`+(d.get("msg").trim()?`\nQueixa: ${d.get("msg").trim()}`:"");
+    out.textContent=txt;out.hidden=false;acts.hidden=false;
+  });
+  document.getElementById("copy").addEventListener("click",async e=>{
+    try{await navigator.clipboard.writeText(out.textContent);e.target.textContent="Copiada"}catch(err){e.target.textContent="Selecione e copie o texto acima"}
+  });
+}
+</script>
+</body>
+</html>
